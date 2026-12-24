@@ -1,0 +1,4 @@
+.sh-teacher-marks-form {
+  border-top: 3px solid var(--sh-brand-gold);
+}
+.sh-teacher-marks-form .wide { grid-column: 1 / -1; }

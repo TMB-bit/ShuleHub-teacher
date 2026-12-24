@@ -1,0 +1,4 @@
+@media (max-width: 760px) {
+  .sh-teacher-dashboard { padding: 18px 14px; }
+  .sh-teacher-marks-form { grid-template-columns: 1fr; }
+}

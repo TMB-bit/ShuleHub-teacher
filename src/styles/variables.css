@@ -1,0 +1,13 @@
+:root {
+  --sh-brand-navy: #101F2B;
+  --sh-brand-emerald: #137C6D;
+  --sh-brand-gold: #D6AD60;
+  --sh-brand-ivory: #F4F5EF;
+  --sh-text: #172B45;
+  --sh-muted: #718198;
+  --sh-border: #E3EAF1;
+  --sh-white: #FFFFFF;
+  --sh-radius-md: 12px;
+  --sh-radius-lg: 18px;
+  --sh-shadow-md: 0 12px 34px rgba(16,31,43,.10);
+}

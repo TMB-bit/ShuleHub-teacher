@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
+import './styles/variables.css';
+import './styles/typography.css';
+import './styles/main.css';
+import './styles/responsive.css';
+import './styles/dashboard.css';
+import './styles/marks.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -239,7 +245,7 @@ export default function App() {
         )}
         <button className="btn light" onClick={logout}>Toka</button>
       </header>
-      <main className="dashboard">
+      <main className="dashboard sh-teacher-dashboard">
         <section className="hero">
           <p className="eyebrow">DASHIBODI YA MWALIMU</p>
           <h1>{membership?.schools?.name || 'Shule'}</h1>
@@ -261,7 +267,7 @@ export default function App() {
         <section className="section">
           <div className="section-heading"><div><h2>Ingiza alama</h2><p>Alama zinapakiwa kwenye rekodi rasmi ya shule</p></div></div>
           {assignmentOptions.length === 0 ? <div className="panel empty">Chagua jukumu lililoidhinishwa kabla ya kuingiza alama.</div> :
-            <form className="marks-form" onSubmit={submitMarks}>
+            <form className="marks-form sh-teacher-marks-form" onSubmit={submitMarks}>
               <label>Mtihani<select required value={markForm.exam_id} onChange={(event) => setMarkForm((v) => ({ ...v, exam_id: event.target.value }))}><option value="">Chagua mtihani</option>{exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.name} · {exam.term_name || ''}</option>)}</select></label>
               <label>Somo<select required value={markForm.subject_id} onChange={(event) => setMarkForm((v) => ({ ...v, subject_id: event.target.value }))}><option value="">Chagua somo</option>{assignmentOptions.map((item) => <option key={item.subjectId} value={item.subjectId}>{item.subjectName} — {item.className}</option>)}</select></label>
               <label>Mwanafunzi<select required value={markForm.student_id} onChange={(event) => setMarkForm((v) => ({ ...v, student_id: event.target.value }))}><option value="">Chagua mwanafunzi</option>{students.map((student) => <option key={student.id} value={student.id}>{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(' ')} — {student.student_number}</option>)}</select></label>
