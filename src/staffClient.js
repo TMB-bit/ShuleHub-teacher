@@ -11,7 +11,7 @@ export function createStaffClient(url, key) {
     if (!token) return new Response(JSON.stringify({ message: 'Session ya mtumishi haipo. Ingia tena.' }), {
       status: 401, headers: { 'Content-Type': 'application/json' },
     });
-    const headers = new Headers({ 'x-staff-token': token, 'x-rest-path': target.pathname + target.search });
+    const headers = new Headers({ 'apikey': key, 'x-staff-token': token, 'x-rest-path': target.pathname + target.search });
     for (const name of ['accept', 'content-type', 'prefer', 'range']) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
