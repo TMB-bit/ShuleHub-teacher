@@ -118,12 +118,12 @@ export default function App() {
           .eq('school_id', membership.school_id)
           .eq('branch_id', membership.branch_id)
           .order('starts_on', { ascending: false }),
-        sb.from('students')
-          .select('id,student_number,first_name,middle_name,last_name,class_id,status')
+        sb.from('student_enrollments')
+          .select('student_id,class_id,students(id,student_number,first_name,middle_name,last_name,status)')
           .eq('school_id', membership.school_id)
           .eq('branch_id', membership.branch_id)
           .eq('status', 'active')
-          .order('first_name'),
+          .order('enrolled_at'),
         sb.from('exam_results')
           .select('id,exam_id,student_id,subject_id,marks,grade,remarks')
           .eq('school_id', membership.school_id)
@@ -138,7 +138,7 @@ export default function App() {
       setAssignments(assignmentResult.data || []);
       setTimetable(timetableResult.data || []);
       setExams(examResult.data || []);
-      setStudents(studentResult.data || []);
+      setStudents((studentResult.data || []).map((row) => ({ ...(row.students || {}), class_id: row.class_id })).filter((student) => student.id));
       setResults(resultResult.data || []);
       setBusy(false);
     }
