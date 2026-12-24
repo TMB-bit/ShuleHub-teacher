@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { createStaffClient, staffAuthCall, STAFF_TOKEN_KEY, makeStaffSession, makeStaffMembership } from './staffClient.js';
 import './style.css';
 import './styles/variables.css';
 import './styles/typography.css';
@@ -10,22 +10,18 @@ import './styles/marks.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
-const sb = url && key ? createClient(url, key) : null;
+const sb = url && key ? createStaffClient(url, key) : null;
 
 function Login({ onLogin }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [password, setPassword] = useState('');
   async function login(event) {
     event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await onLogin();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Imeshindikana kuingia.');
-    } finally {
-      setBusy(false);
-    }
+    setBusy(true); setError('');
+    try { await onLogin(password); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Imeshindikana kuingia.'); }
+    finally { setBusy(false); }
   }
   return (
     <main className="auth-shell">
@@ -33,10 +29,11 @@ function Login({ onLogin }) {
         <div className="brand">Shule<span>Hub</span></div>
         <p className="eyebrow">TEACHER PORTAL</p>
         <h1>Ingia kufanya kazi ya ufundishaji</h1>
-        <p className="muted">Tumia akaunti ya Google iliyounganishwa na shule na majukumu yako.</p>
+        <p className="muted">Tumia password uliyopewa na mmiliki wa shule.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <form onSubmit={login}>
-          <button className="btn" type="submit" disabled={busy}>{busy ? 'Inaendelea…' : 'Ingia kwa Google'}</button>
+          <label>Password<input type="password" autoComplete="current-password" minLength={10} maxLength={64} required value={password} onChange={(event) => setPassword(event.target.value.slice(0,64))} placeholder="Ingiza password yako"/></label>
+          <button className="btn" type="submit" disabled={busy || password.length < 10}>{busy ? 'Inathibitisha…' : 'Ingia'}</button>
         </form>
       </section>
     </main>
@@ -57,45 +54,24 @@ export default function App() {
   const [markForm, setMarkForm] = useState({ exam_id: '', student_id: '', subject_id: '', marks: '', grade: '', remarks: '' });
   const [saving, setSaving] = useState(false);
 
-  async function loadContext(user) {
-    setBusy(true);
-    setError('');
-    const membershipResult = await sb
-      .from('memberships')
-      .select('id,school_id,branch_id,role,status,schools(id,name,slug,status),branches(id,name)')
-      .eq('user_id', user.id)
-      .eq('status', 'active');
-    if (membershipResult.error) throw membershipResult.error;
-    const allowed = (membershipResult.data || []).filter((item) => item.role === 'teacher');
-    setMemberships(allowed);
-    setActiveMembership((current) => allowed.some((item) => item.id === current) ? current : allowed[0]?.id || '');
+  function applyStaff(staff) {
+    const sessionData = makeStaffSession(staff);
+    const membershipData = makeStaffMembership(staff);
+    setSession(sessionData);
+    setMemberships([membershipData]);
+    setActiveMembership(membershipData.id);
+    setBusy(false); setError('');
   }
 
   useEffect(() => {
-    if (!sb) {
-      setBusy(false);
-      return;
-    }
+    if (!sb) { setBusy(false); return; }
     let active = true;
-    sb.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session);
-      if (data.session) loadContext(data.session.user).catch((e) => setError(e.message)).finally(() => setBusy(false));
-      else setBusy(false);
-    });
-    const { data: { subscription } } = sb.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      if (next) loadContext(next.user).catch((e) => setError(e.message)).finally(() => setBusy(false));
-      else {
-        setMemberships([]);
-        setActiveMembership('');
-        setBusy(false);
-      }
-    });
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
+    const token = sessionStorage.getItem(STAFF_TOKEN_KEY);
+    if (!token) { setBusy(false); return; }
+    staffAuthCall(sb, 'session', { portal_role: 'teacher' }, token)
+      .then((data) => { if (active) applyStaff(data.staff); })
+      .catch(() => { sessionStorage.removeItem(STAFF_TOKEN_KEY); if (active) { setSession(null); setMemberships([]); setActiveMembership(''); setBusy(false); } });
+    return () => { active = false; };
   }, []);
 
   const membership = memberships.find((item) => item.id === activeMembership);
@@ -111,7 +87,7 @@ export default function App() {
         .select('id,first_name,last_name,email,status')
         .eq('school_id', membership.school_id)
         .eq('branch_id', membership.branch_id)
-        .eq('user_id', session.user.id)
+        .eq('id', session.user.user_metadata.teacher_id)
         .maybeSingle();
       if (teacherResult.error) throw teacherResult.error;
 
@@ -152,7 +128,7 @@ export default function App() {
           .select('id,exam_id,student_id,subject_id,marks,grade,remarks')
           .eq('school_id', membership.school_id)
           .eq('branch_id', membership.branch_id)
-          .eq('entered_by', session.user.id)
+          .eq('entered_by_staff_id', session.user.id)
           .order('created_at', { ascending: false })
           .limit(100),
       ]);
@@ -219,15 +195,16 @@ export default function App() {
     setSaving(false);
   }
 
-  async function login() {
-    const { error: loginError } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
-    });
-    if (loginError) throw loginError;
+  async function login(password) {
+    const data = await staffAuthCall(sb, 'login', { password, portal_role: 'teacher' });
+    sessionStorage.setItem(STAFF_TOKEN_KEY, data.token);
+    applyStaff(data.staff);
   }
   async function logout() {
-    await sb.auth.signOut();
+    const token = sessionStorage.getItem(STAFF_TOKEN_KEY);
+    try { if (token) await staffAuthCall(sb, 'logout', {}, token); } catch {}
+    sessionStorage.removeItem(STAFF_TOKEN_KEY);
+    setSession(null); setMemberships([]); setActiveMembership(''); setAssignments([]); setTimetable([]); setExams([]); setStudents([]); setResults([]);
   }
 
   if (!sb) return <main className="auth-shell"><section className="auth-card"><div className="brand">Shule<span>Hub</span></div><h1>Mipangilio haijakamilika</h1><p className="muted">Weka VITE_SUPABASE_URL na VITE_SUPABASE_PUBLISHABLE_KEY.</p></section></main>;
