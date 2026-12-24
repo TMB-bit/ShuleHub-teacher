@@ -1,1 +1,281 @@
-import React,{useEffect,useState}from'react';import{createClient}from'@supabase/supabase-js';import'./style.css';const url=import.meta.env.VITE_SUPABASE_URL;const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY||import.meta.env.VITE_SUPABASE_ANON_KEY;const sb=url&&key?createClient(url,key):null;const role='teacher';const modules=[["Alama za wanafunzi","Kuingiza na kufuatilia matokeo ya masomo uliyopewa."],["Mahudhurio","Kuweka na kupitia mahudhurio ya madarasa yako."],["Ratiba","Kuangalia vipindi na majukumu ya ufundishaji."],["Madarasa na masomo","Kuona madarasa na masomo uliyopangiwa."]];export default function App(){const[session,S]=useState(null),[rows,R]=useState([]),[busy,B]=useState(true),[error,E]=useState('');async function load(user){B(true);E('');const q=await sb.from('memberships').select('id,school_id,branch_id,role,status').eq('user_id',user.id).eq('status','active');if(q.error){E(q.error.message);B(false);return;}const ms=q.data||[];const ids=[...new Set(ms.map(x=>x.school_id))];const bids=[...new Set(ms.map(x=>x.branch_id).filter(Boolean))];const [ss,bs]=await Promise.all([ids.length?sb.from('schools').select('id,name,slug,status').in('id',ids):Promise.resolve({data:[]}),bids.length?sb.from('branches').select('id,name').in('id',bids):Promise.resolve({data:[]})]);if(ss.error||bs.error){E((ss.error||bs.error).message);R([]);}else{const sm=new Map((ss.data||[]).map(x=>[x.id,x]));const bm=new Map((bs.data||[]).map(x=>[x.id,x]));R(ms.map(m=>({...m,school:sm.get(m.school_id),branch:bm.get(m.branch_id)})).filter(m=>m.school));}B(false);}useEffect(()=>{if(!sb){B(false);return;}sb.auth.getSession().then(({data})=>{S(data.session);if(data.session)load(data.session.user);else B(false);});const{data:{subscription}}=sb.auth.onAuthStateChange((_e,s)=>{S(s);if(s)load(s.user);else{R([]);B(false);}});return()=>subscription.unsubscribe();},[]);async function login(){E('');const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)E(error.message);}async function logout(){await sb.auth.signOut();S(null);R([]);}if(!sb)return <><header className='top'><b className='brand'>Shule<span>Hub</span></b></header><main className='wrap'><h1 className='heading'>Mipangilio haijakamilika</h1><p className='muted'>Weka VITE_SUPABASE_URL na VITE_SUPABASE_PUBLISHABLE_KEY kwenye GitHub Actions secrets.</p></main></>;const allowed=rows.filter(m=>m.role===role||m.role==='school_owner');return <><header className='top'><b className='brand'>Shule<span>Hub</span> <small style={{font:'600 11px DM Sans',color:'#718198'}}>/ Teacher Portal</small></b>{session&&<div><small>{session.user.email}</small> <button className='btn light' onClick={logout}>Toka</button></div>}</header><main className='wrap'><span className='eyebrow'>MFUMO WA PAMOJA KWA SHULE ZOTE</span><h1 className='heading'>Kazi za ufundishaji, sehemu moja</h1><p className='muted' style={{maxWidth:680}}>Ingia kuona madarasa, masomo na majukumu uliyopewa. Taarifa zinachujwa kwa shule na tawi ulilopangiwa kupitia ruhusa za Supabase.</p>{!session?<section className='panel' style={{marginTop:26}}><h2>Ingia kwa usalama</h2><p className='muted'>Tumia akaunti ya Google iliyosajiliwa na shule yako.</p><button className='btn' onClick={login}>Continue with Google</button>{error&&<p className='error'>{error}</p>}</section>:busy?<div className='panel'>Inapakia ruhusa zako...</div>:<><h2 style={{fontFamily:'Manrope',marginTop:32}}>Shule ulizopangiwa <span className='pill'>{allowed.length}</span></h2>{error&&<p className='error'>{error}</p>}{allowed.length===0?<div className='panel'><h3>Hakuna ruhusa ya portal hii</h3><p className='muted'>Akaunti hii haina jukumu la teacher. Wasiliana na mmiliki wa shule au msimamizi.</p></div>:<div className='list'>{allowed.map(m=><article className='school' key={m.id}><div><strong>{m.school.name}</strong><small>{m.branch?.name||'Tawi kuu'} · {m.role}</small></div><span className='pill'>{m.school.status||'Active'}</span></article>)}</div>}<h2 style={{fontFamily:'Manrope',marginTop:34}}>Huduma za portal</h2><div className='grid'>{modules.map(([n,d])=><article className='tile' key={n}><h3>{n}</h3><p>{d}</p><p style={{marginTop:12}}><span className='pill'>Inajengwa</span></p></article>)}</div></>}</main><footer className='foot'>ShuleHub · Taarifa za kila shule zinalindwa kwa ruhusa zake</footer></>}
+import React, { useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import './style.css';
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+const sb = url && key ? createClient(url, key) : null;
+
+function Login({ onLogin }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function login(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await onLogin();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Imeshindikana kuingia.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="auth-shell">
+      <section className="auth-card">
+        <div className="brand">Shule<span>Hub</span></div>
+        <p className="eyebrow">TEACHER PORTAL</p>
+        <h1>Ingia kufanya kazi ya ufundishaji</h1>
+        <p className="muted">Tumia akaunti ya Google iliyounganishwa na shule na majukumu yako.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <form onSubmit={login}>
+          <button className="btn" type="submit" disabled={busy}>{busy ? 'Inaendelea…' : 'Ingia kwa Google'}</button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [memberships, setMemberships] = useState([]);
+  const [activeMembership, setActiveMembership] = useState('');
+  const [assignments, setAssignments] = useState([]);
+  const [timetable, setTimetable] = useState([]);
+  const [exams, setExams] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [results, setResults] = useState([]);
+  const [markForm, setMarkForm] = useState({ exam_id: '', student_id: '', subject_id: '', marks: '', grade: '', remarks: '' });
+  const [saving, setSaving] = useState(false);
+
+  async function loadContext(user) {
+    setBusy(true);
+    setError('');
+    const membershipResult = await sb
+      .from('memberships')
+      .select('id,school_id,branch_id,role,status,schools(id,name,slug,status),branches(id,name)')
+      .eq('user_id', user.id)
+      .eq('status', 'active');
+    if (membershipResult.error) throw membershipResult.error;
+    const allowed = (membershipResult.data || []).filter((item) => item.role === 'teacher');
+    setMemberships(allowed);
+    setActiveMembership((current) => allowed.some((item) => item.id === current) ? current : allowed[0]?.id || '');
+  }
+
+  useEffect(() => {
+    if (!sb) {
+      setBusy(false);
+      return;
+    }
+    let active = true;
+    sb.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      if (data.session) loadContext(data.session.user).catch((e) => setError(e.message)).finally(() => setBusy(false));
+      else setBusy(false);
+    });
+    const { data: { subscription } } = sb.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      if (next) loadContext(next.user).catch((e) => setError(e.message)).finally(() => setBusy(false));
+      else {
+        setMemberships([]);
+        setActiveMembership('');
+        setBusy(false);
+      }
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const membership = memberships.find((item) => item.id === activeMembership);
+
+  useEffect(() => {
+    if (!membership || !session || !sb) return;
+    let active = true;
+    async function loadAssignmentData() {
+      setBusy(true);
+      setError('');
+      const teacherResult = await sb
+        .from('teachers')
+        .select('id,first_name,last_name,email,status')
+        .eq('school_id', membership.school_id)
+        .eq('branch_id', membership.branch_id)
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+      if (teacherResult.error) throw teacherResult.error;
+
+      if (!teacherResult.data) {
+        setAssignments([]);
+        setTimetable([]);
+        setExams([]);
+        setStudents([]);
+        setResults([]);
+        setBusy(false);
+        return;
+      }
+
+      const teacherId = teacherResult.data.id;
+      const [assignmentResult, timetableResult, examResult, studentResult, resultResult] = await Promise.all([
+        sb.from('teacher_subjects')
+          .select('id,branch_id,class_id,subject_id,classes(id,name,level),subjects(id,name,code,level)')
+          .eq('school_id', membership.school_id)
+          .eq('branch_id', membership.branch_id)
+          .eq('teacher_id', teacherId),
+        sb.from('timetable_entries')
+          .select('id,day_of_week,starts_at,ends_at,room,class_id,subject_id,classes(id,name),subjects(id,name)')
+          .eq('school_id', membership.school_id)
+          .eq('branch_id', membership.branch_id)
+          .eq('teacher_id', teacherId),
+        sb.from('exams')
+          .select('id,name,level,term_name')
+          .eq('school_id', membership.school_id)
+          .eq('branch_id', membership.branch_id)
+          .order('starts_on', { ascending: false }),
+        sb.from('students')
+          .select('id,student_number,first_name,middle_name,last_name,class_id,status')
+          .eq('school_id', membership.school_id)
+          .eq('branch_id', membership.branch_id)
+          .eq('status', 'active')
+          .order('first_name'),
+        sb.from('exam_results')
+          .select('id,exam_id,student_id,subject_id,marks,grade,remarks')
+          .eq('school_id', membership.school_id)
+          .eq('branch_id', membership.branch_id)
+          .eq('entered_by', session.user.id)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      ]);
+      const failed = [assignmentResult, timetableResult, examResult, studentResult, resultResult].find((item) => item.error);
+      if (failed) throw failed.error;
+      if (!active) return;
+      setAssignments(assignmentResult.data || []);
+      setTimetable(timetableResult.data || []);
+      setExams(examResult.data || []);
+      setStudents(studentResult.data || []);
+      setResults(resultResult.data || []);
+      setBusy(false);
+    }
+    loadAssignmentData().catch((e) => {
+      if (!active) return;
+      setError(e.message || 'Imeshindikana kupakia majukumu ya ufundishaji.');
+      setBusy(false);
+    });
+    return () => { active = false; };
+  }, [membership?.id, session?.user?.id]);
+
+  const assignmentOptions = useMemo(() => {
+    return assignments.map((item) => ({
+      classId: item.class_id,
+      className: item.classes?.name || 'Darasa',
+      subjectId: item.subject_id,
+      subjectName: item.subjects?.name || 'Somo',
+    }));
+  }, [assignments]);
+
+  async function submitMarks(event) {
+    event.preventDefault();
+    if (!membership) return;
+    setSaving(true);
+    setError('');
+    const marks = Number(markForm.marks);
+    if (!markForm.exam_id || !markForm.student_id || !markForm.subject_id) {
+      setError('Chagua mtihani, mwanafunzi na somo.');
+      setSaving(false);
+      return;
+    }
+    if (!Number.isFinite(marks) || marks < 0 || marks > 100) {
+      setError('Alama lazima iwe kati ya 0 na 100.');
+      setSaving(false);
+      return;
+    }
+    const grade = markForm.grade || (marks >= 75 ? 'A' : marks >= 65 ? 'B' : marks >= 50 ? 'C' : marks >= 35 ? 'D' : 'F');
+    const result = await sb.from('exam_results').upsert({
+      school_id: membership.school_id,
+      branch_id: membership.branch_id,
+      exam_id: markForm.exam_id,
+      student_id: markForm.student_id,
+      subject_id: markForm.subject_id,
+      marks,
+      grade,
+      remarks: markForm.remarks || null,
+      entered_by: session.user.id,
+    }, { onConflict: 'exam_id,student_id,subject_id' }).select('*').limit(1);
+    if (result.error) setError(result.error.message);
+    else {
+      setMarkForm({ exam_id: '', student_id: '', subject_id: '', marks: '', grade: '', remarks: '' });
+      setResults((current) => [result.data[0], ...current]);
+    }
+    setSaving(false);
+  }
+
+  async function login() {
+    const { error: loginError } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (loginError) throw loginError;
+  }
+  async function logout() {
+    await sb.auth.signOut();
+  }
+
+  if (!sb) return <main className="auth-shell"><section className="auth-card"><div className="brand">Shule<span>Hub</span></div><h1>Mipangilio haijakamilika</h1><p className="muted">Weka VITE_SUPABASE_URL na VITE_SUPABASE_PUBLISHABLE_KEY.</p></section></main>;
+  if (!session) return <Login onLogin={login}/>;
+  if (busy) return <main className="loading-shell">Inapakia majukumu yako…</main>;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div><div className="brand">Shule<span>Hub</span></div><small>Teacher Portal</small></div>
+        {memberships.length > 1 && (
+          <select aria-label="Chagua shule" value={activeMembership} onChange={(event) => setActiveMembership(event.target.value)}>
+            {memberships.map((item) => <option key={item.id} value={item.id}>{item.schools?.name} · {item.branches?.name || 'Tawi kuu'}</option>)}
+          </select>
+        )}
+        <button className="btn light" onClick={logout}>Toka</button>
+      </header>
+      <main className="dashboard">
+        <section className="hero">
+          <p className="eyebrow">DASHIBODI YA MWALIMU</p>
+          <h1>{membership?.schools?.name || 'Shule'}</h1>
+          <p>{membership?.branches?.name || 'Tawi kuu'} · Majukumu ya ufundishaji yaliyoidhinishwa</p>
+        </section>
+        {error && <p className="error" role="alert">{error}</p>}
+        <section className="section">
+          <div className="section-heading"><div><h2>Madarasa na masomo</h2><p>Majukumu yako pekee</p></div><span className="count">{assignments.length}</span></div>
+          {assignments.length === 0 ? <div className="panel empty">Hujapewa darasa au somo kwa shule hii.</div> :
+            <div className="assignment-grid">{assignmentOptions.map((item) => (
+              <article className="assignment-card" key={`${item.classId}-${item.subjectId}`}><small>DARASA</small><h3>{item.className}</h3><p>{item.subjectName}</p></article>
+            ))}</div>}
+        </section>
+        <section className="section">
+          <div className="section-heading"><div><h2>Ratiba ya ufundishaji</h2><p>Vipindi vilivyopangiwa kwako</p></div></div>
+          {timetable.length === 0 ? <div className="panel empty">Hakuna vipindi vya ratiba vilivyopangiwa bado.</div> :
+            <div className="table-wrap"><table><thead><tr><th>Siku</th><th>Muda</th><th>Darasa</th><th>Somo</th><th>Chumba</th></tr></thead><tbody>{timetable.map((item) => <tr key={item.id}><td>{item.day_of_week}</td><td>{item.starts_at}–{item.ends_at}</td><td>{item.classes?.name || '—'}</td><td>{item.subjects?.name || '—'}</td><td>{item.room || '—'}</td></tr>)}</tbody></table></div>}
+        </section>
+        <section className="section">
+          <div className="section-heading"><div><h2>Ingiza alama</h2><p>Alama zinapakiwa kwenye rekodi rasmi ya shule</p></div></div>
+          {assignmentOptions.length === 0 ? <div className="panel empty">Chagua jukumu lililoidhinishwa kabla ya kuingiza alama.</div> :
+            <form className="marks-form" onSubmit={submitMarks}>
+              <label>Mtihani<select required value={markForm.exam_id} onChange={(event) => setMarkForm((v) => ({ ...v, exam_id: event.target.value }))}><option value="">Chagua mtihani</option>{exams.map((exam) => <option key={exam.id} value={exam.id}>{exam.name} · {exam.term_name || ''}</option>)}</select></label>
+              <label>Somo<select required value={markForm.subject_id} onChange={(event) => setMarkForm((v) => ({ ...v, subject_id: event.target.value }))}><option value="">Chagua somo</option>{assignmentOptions.map((item) => <option key={item.subjectId} value={item.subjectId}>{item.subjectName} — {item.className}</option>)}</select></label>
+              <label>Mwanafunzi<select required value={markForm.student_id} onChange={(event) => setMarkForm((v) => ({ ...v, student_id: event.target.value }))}><option value="">Chagua mwanafunzi</option>{students.map((student) => <option key={student.id} value={student.id}>{[student.first_name, student.middle_name, student.last_name].filter(Boolean).join(' ')} — {student.student_number}</option>)}</select></label>
+              <label>Alama<input required type="number" min="0" max="100" step="0.01" value={markForm.marks} onChange={(event) => setMarkForm((v) => ({ ...v, marks: event.target.value }))}/></label>
+              <label>Daraja<select value={markForm.grade} onChange={(event) => setMarkForm((v) => ({ ...v, grade: event.target.value }))}><option value="">Iwekwe moja kwa moja</option>{['A','B','C','D','F'].map((grade) => <option key={grade} value={grade}>{grade}</option>)}</select></label>
+              <label className="wide">Maoni<textarea rows="3" value={markForm.remarks} onChange={(event) => setMarkForm((v) => ({ ...v, remarks: event.target.value }))}/></label>
+              <button className="btn wide" type="submit" disabled={saving}>{saving ? 'Inahifadhi…' : 'Hifadhi matokeo'}</button>
+            </form>}
+        </section>
+        <section className="section">
+          <div className="section-heading"><div><h2>Matokeo uliyoingiza</h2><p>Kifuatiliaji cha marekebisho</p></div><span className="count">{results.length}</span></div>
+          {results.length === 0 ? <div className="panel empty">Bado hujaingiza matokeo.</div> : <div className="table-wrap"><table><thead><tr><th>Mtihani</th><th>Mwanafunzi</th><th>Somo</th><th>Alama</th><th>Daraja</th></tr></thead><tbody>{results.map((item) => <tr key={item.id}><td>{item.exam_id}</td><td>{item.student_id}</td><td>{item.subject_id}</td><td>{item.marks}</td><td>{item.grade || '—'}</td></tr>)}</tbody></table></div>}
+        </section>
+      </main>
+    </div>
+  );
+}
