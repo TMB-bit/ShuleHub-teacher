@@ -17,13 +17,14 @@ export default function Dashboard() {
   const completion = totalStudents ? Math.min(100, Math.round(enteredStudents / totalStudents * 100)) : 0
   const today = new Intl.DateTimeFormat('sw-TZ', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(new Date())
   const subjectCount = String(teacher?.subject || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean).length
+  const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
 
   if (!loading && data?.subscription_active === false) {
     return (
       <main className="pro-dashboard" style={{ minHeight: '70vh', display: 'grid', placeItems: 'center' }}>
         <section style={{ width: 'min(100%, 680px)', padding: 'clamp(24px, 5vw, 42px)', borderRadius: 24, border: '1px solid rgba(239,68,68,.28)', background: 'var(--card, #fff)', textAlign: 'center', boxShadow: '0 18px 55px rgba(15,23,42,.12)' }}>
           <div style={{ fontSize: 48, marginBottom: 12 }} aria-hidden="true">🔒</div>
-          <span style={{ color: '#dc2626', fontWeight: 800, letterSpacing: 1.5, fontSize: 12 }}>MWISECO TEACHER PORTAL</span>
+          <span style={{ color: '#dc2626', fontWeight: 800, letterSpacing: 1.5, fontSize: 12 }}>{schoolName} · TEACHER PORTAL</span>
           <h1 style={{ fontSize: 'clamp(26px, 5vw, 38px)', fontWeight: 900, margin: '10px 0', color: 'var(--text-primary, #0f172a)' }}>AKAUNTI YAKO IMEFUNGWA</h1>
           <p style={{ color: 'var(--text-secondary, #64748b)', lineHeight: 1.7, maxWidth: 520, margin: '0 auto 22px' }}>Muda wa usajili umeisha au bado hujalipia kifurushi. Unaweza kufungua dashibodi hii na ukurasa wa malipo pekee mpaka malipo yatakapothibitishwa.</p>
           <Link to="/malipo" className="pro-btn-light" style={{ display: 'inline-flex', justifyContent: 'center', background: '#2563eb', color: '#fff', padding: '13px 24px', borderRadius: 12, fontWeight: 800 }}>LIPIA SASA <span>→</span></Link>
@@ -36,7 +37,7 @@ export default function Dashboard() {
   return (
     <main className="pro-dashboard">
       <header className="pro-dash-header">
-        <div className="pro-dash-title"><span className="pro-eyebrow">MWISECO TEACHER PORTAL</span><h1>Kituo cha kazi</h1><p>Fuatilia majukumu yako na maendeleo ya kitaaluma kwa muhtasari mmoja.</p></div>
+        <div className="pro-dash-title"><span className="pro-eyebrow">{schoolName} · TEACHER PORTAL</span><h1>Kituo cha kazi</h1><p>Fuatilia majukumu yako na maendeleo ya kitaaluma kwa muhtasari mmoja.</p></div>
         <div className="pro-dash-user"><div className="pro-user-avatar">{initials(teacher?.full_name)}</div><div><strong>{teacher?.full_name || 'Mwalimu'}</strong><span>{teacher?.subject || 'Mwalimu'}</span></div></div>
       </header>
 
@@ -64,7 +65,7 @@ export default function Dashboard() {
           {loading ? <div className="pro-empty-state">Inapakia…</div> : requests.length === 0 ? <div className="pro-empty-state">Hakuna shughuli mpya kwa sasa.</div> : <div className="pro-activity-list">{requests.slice(0,5).map(item => <div className="pro-activity-row" key={item.id}><span className={`pro-activity-icon ${item.progress?.status === 'completed' ? 'is-done' : 'is-open'}`}>{item.progress?.status === 'completed' ? '✓' : '◷'}</span><div className="pro-activity-main"><strong>{item.subject_name || 'Somo'}</strong><span>{item.request?.title || 'Matokeo'} · Kidato cha {item.request?.form || '—'}</span></div><span className={`pro-activity-status ${item.progress?.status === 'completed' ? 'status-done' : 'status-open'}`}>{item.progress?.status === 'completed' ? 'Imekamilika' : 'Inaendelea'}</span></div>)}</div>}
         </article>
       </section>
-      <footer className="pro-dash-footer"><span>MWISECO · MWISHO WA SHAMBA SECONDARY SCHOOL</span><span>TEACHER WORKSPACE</span></footer>
+      <footer className="pro-dash-footer"><span>SHULEHUB · MWISHO WA SHAMBA SECONDARY SCHOOL</span><span>TEACHER WORKSPACE</span></footer>
     </main>
   )
 }

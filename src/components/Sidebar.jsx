@@ -17,6 +17,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
   ]
   if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '▧', group: 'KITUO KIKUU' })
   const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
+  const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
   const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   const groups = [...new Set(visibleNavItems.map(item => item.group))]
 
@@ -25,11 +26,11 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
       <div className={'backdrop ' + (isOpen ? 'open' : '')} onClick={closeSidebar}></div>
       <aside className={'sidebar ' + (isOpen ? 'open' : '')}>
         <div className="sidebar-brand">
-          <div className="sidebar-brand-mark"><img src={logoImg} alt="Mwisho wa Shamba logo" /></div>
-          <div className="sidebar-brand-copy"><strong>MWISECO</strong><span>TEACHERS PORTAL</span></div>
+          <div className="sidebar-brand-mark"><img src={teacher?.school?.logo_path || logoImg} alt={schoolName + ' logo'} /></div>
+          <div className="sidebar-brand-copy"><strong>{schoolName}</strong><span>TEACHER PORTAL</span></div>
           <span className="sidebar-brand-status" title="Mfumo uko tayari"></span>
         </div>
-        <div className="sidebar-school"><span className="sidebar-school-kicker">SHULE</span><strong>Mwisho wa Shamba</strong><span>Secondary School</span></div>
+        <div className="sidebar-school"><span className="sidebar-school-kicker">SHULE INAYOTUMIKA</span><strong>{schoolName}</strong><span>{teacher?.branch_name || 'Tawi lililopangiwa'}</span></div>
         <nav className="sidebar-nav" aria-label="Menyu kuu">
           {groups.map(group => (
             <section className="sidebar-nav-group" key={group}>
@@ -45,7 +46,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
         <div className="sidebar-footer">
           <div className="sidebar-user"><div className="sidebar-user-avatar">{initials}</div><div className="sidebar-user-info"><strong>{teacher?.full_name || 'Mwalimu'}</strong><span>Teacher account</span></div><span className="sidebar-user-online" title="Akaunti hai"></span></div>
           <button className="sidebar-logout" onClick={onLogout}><span aria-hidden="true">↪</span> Toka kwenye mfumo</button>
-          <div className="sidebar-version">MWISECO <span>•</span> TEACHERS</div>
+          <div className="sidebar-version">SHULEHUB <span>•</span> TEACHER</div>
         </div>
       </aside>
     </>

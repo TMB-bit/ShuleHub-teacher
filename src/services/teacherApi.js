@@ -1,77 +1,322 @@
 import { supabase } from '../lib/supabase.js'
-async function callTeacherFunction(payload, token) {
+
+const SESSION_KEY = 'mwiseco_teacher_session'
+const unsupported = (feature) => {
+  throw new Error(`Kipengele cha ${feature} bado hakijahamishwa kwenye schema mpya ya ShuleHub. Hakijatumwa kwenye backend ya zamani.`)
+}
+
+function currentTeacher() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}')
+    return parsed?.data?.teacher || null
+  } catch {
+    return null
+  }
+}
+
+function ensureClient() {
   if (!supabase) throw new Error('Supabase haijaunganishwa. Weka mipangilio kwenye .env.local.')
-  const { data, error } = await supabase.functions.invoke('teacher-api', { body: payload, headers: token ? { 'x-teacher-session': token } : {} })
+}
+
+function raise(result) {
+  if (result?.error) throw new Error(result.error.message || 'Ombi halikufanikiwa.')
+  return result?.data ?? null
+}
+
+async function callEdge(name, body, token) {
+  ensureClient()
+  const headers = token ? { 'x-staff-token': token } : {}
+  const { data, error } = await supabase.functions.invoke(name, { body, headers })
   if (error) {
-    // Supabase FunctionsHttpError carries the Edge Function Response in context.
-    // Read its JSON message so teachers see the actual reason (e.g. incomplete roster).
-    let detailMessage = ''
-    const context = error.context
-    if (context && typeof context.clone === 'function') {
-      try {
-        const response = context.clone()
-        const contentType = response.headers?.get?.('content-type') || ''
-        if (contentType.includes('application/json')) {
-          const details = await response.json()
-          detailMessage = String(details?.error || details?.message || details?.hint || '')
-        } else {
-          detailMessage = (await response.text()).trim().slice(0, 300)
-        }
-      } catch {
-        // Fall back to the Supabase error if the response body cannot be read.
-      }
-    }
-    throw new Error(detailMessage || error.message || 'Ombi halikufanikiwa. Jaribu tena.')
+    let message = error.message || 'Ombi halikufanikiwa.'
+    try {
+      const response = error.context?.clone?.()
+      const details = response ? await response.json() : null
+      message = details?.error || details?.message || message
+    } catch {}
+    throw new Error(message)
   }
   if (data?.error) throw new Error(data.error)
   return data
 }
+
+function teacherFromStaff(staff) {
+  if (!staff?.teacher_id) throw new Error('Akaunti hii haijaunganishwa na rekodi ya mwalimu kwenye shule.')
+  return {
+    id: staff.teacher_id,
+    staff_id: staff.id,
+    login_number: String(staff.login_number ?? ''),
+    username: staff.username || String(staff.login_number ?? ''),
+    full_name: staff.display_name || 'Mwalimu',
+    email: staff.email || '',
+    role: 'teacher',
+    school_id: staff.school_id,
+    branch_id: staff.branch_id,
+    school: staff.school || {},
+    branch: staff.branch || {},
+    school_name: staff.school?.name || 'Shule',
+    branch_name: staff.branch?.name || 'Tawi',
+    subject: '',
+    forms: [],
+  }
+}
+
+async function loadAssignments(teacherId) {
+  const assignments = raise(await supabase.from('teacher_subjects')
+    .select('id,subject_id,class_id,subjects(id,name,code),classes(id,name,level)')
+    .eq('teacher_id', teacherId)) || []
+  return assignments
+}
+
+async function loadRequests(teacherId) {
+  const roster = raise(await supabase.from('result_request_students')
+    .select('request_subject_id,student_id,student_number_snapshot,student_name_snapshot,teacher_id')
+    .eq('teacher_id', teacherId)) || []
+  const subjectIds = [...new Set(roster.map(row => row.request_subject_id).filter(Boolean))]
+  if (!subjectIds.length) return []
+  const [subjectsResult, marksResult] = await Promise.all([
+    supabase.from('result_request_subjects')
+      .select('id,request_id,subject_id,max_marks,status,subjects(name),result_requests(id,title,exam_type,exam_date,due_at,max_marks,class_id,academic_year_id,classes(name,level),academic_years(name))')
+      .in('id', subjectIds),
+    supabase.from('exam_results')
+      .select('result_request_subject_id,student_id,marks,grade,remarks')
+      .in('result_request_subject_id', subjectIds),
+  ])
+  const subjects = raise(subjectsResult) || []
+  const marks = raise(marksResult) || []
+  return subjects.map(item => {
+    const assigned = roster.filter(row => row.request_subject_id === item.id)
+    const itemMarks = marks.filter(row => row.result_request_subject_id === item.id)
+    const markByStudent = new Map(itemMarks.map(row => [row.student_id, row]))
+    const students = assigned.map(row => {
+      const saved = markByStudent.get(row.student_id)
+      return {
+        student_id: row.student_id,
+        student_number: row.student_number_snapshot || '',
+        student_name: row.student_name_snapshot || 'Mwanafunzi',
+        mark: saved?.marks ?? null,
+        is_abs: saved?.remarks === 'ABS',
+        grade: saved?.grade ?? null,
+      }
+    })
+    const request = item.result_requests || {}
+    const entered = students.filter(student => student.mark !== null && student.mark !== undefined).length
+    const done = ['submitted', 'reviewed', 'approved'].includes(item.status)
+    return {
+      id: item.id,
+      subject_name: item.subjects?.name || 'Somo',
+      subject_students_total: assigned.length,
+      request: {
+        ...request,
+        form: request.classes?.name || request.class_id || '—',
+        year: request.academic_years?.name || '',
+        max_marks: item.max_marks || request.max_marks || 100,
+      },
+      students,
+      progress: {
+        status: done ? 'completed' : item.status,
+        students_total: assigned.length,
+        students_entered: entered,
+      },
+    }
+  })
+}
+
+async function loadNotifications() {
+  const result = await supabase.from('staff_notifications')
+    .select('id,notification_type,title,message,entity_type,entity_id,read_at,created_at')
+    .order('created_at', { ascending: false }).limit(40)
+  return raise(result) || []
+}
+
+async function staffSession(token, action = 'session') {
+  const data = await callEdge('staff-auth', { action, portal_role: 'teacher' }, token)
+  return { ...data, teacher: teacherFromStaff(data.staff) }
+}
+
+async function communication(action, payload, token) {
+  return callEdge('staff-communication', { action, ...payload }, token)
+}
+
 export const teacherApi = {
-  login: (pin) => callTeacherFunction({ action: 'login', pin }),
-  logout: (token) => callTeacherFunction({ action: 'logout' }, token),
-  dashboard: (token) => callTeacherFunction({ action: 'dashboard' }, token),
-  subjectRoster: (token) => callTeacherFunction({ action: 'subject_roster' }, token),
-  addSubjectStudent: (token, subjectId, studentId) => callTeacherFunction({ action: 'add_subject_student', subjectId, studentId }, token),
-  removeSubjectStudent: (token, subjectId, studentId) => callTeacherFunction({ action: 'remove_subject_student', subjectId, studentId }, token),
-  listSubjectApprovals: (token) => callTeacherFunction({ action: 'list_subject_approvals' }, token),
-  reviewStudentSubject: (token, enrollmentId, status, note = '') => callTeacherFunction({ action: 'review_student_subject', enrollmentId, status, note }, token),
-  saveMark: (token, entry) => callTeacherFunction({ action: 'save_mark', entry }, token),
-  saveMarksBulk: (token, requestSubjectId, entries, silent = false) => callTeacherFunction({ action: 'save_marks_bulk', requestSubjectId, entries, silent }, token),
-  clearMark: (token, requestSubjectId, studentId) => callTeacherFunction({ action: 'clear_mark', requestSubjectId, studentId }, token),
-  performance: (token) => callTeacherFunction({ action: 'teacher_performance' }, token),
-  completeSubject: (token, requestSubjectId) => callTeacherFunction({ action: 'complete_subject', requestSubjectId }, token),
-  readNotification: (token, notificationId, source) => callTeacherFunction({ action: 'read_notification', notificationId, source }, token),
-  deleteReadNotification: (token, notificationId, source) => callTeacherFunction({ action: 'delete_read_notification', notificationId, source }, token),
-  deleteAllReadNotifications: (token) => callTeacherFunction({ action: 'delete_all_read_notifications' }, token),
-  updateProfile: (token, updates, imageBase64 = null) => callTeacherFunction({ action: 'update_profile', fullName: updates.full_name, bio: updates.bio, ...(imageBase64 ? { imageBase64 } : {}) }, token),
-  changePin: (token, currentPin, newPin) => callTeacherFunction({ action: 'change_pin', currentPin, newPin }, token),
-  teachingPreferences: (token) => callTeacherFunction({ action: 'teaching_preferences' }, token),
-  saveTeachingPreferences: (token, subjectIds, formIds) => callTeacherFunction({ action: 'save_teaching_preferences', subjectIds, formIds }, token),
-  academicHub: (token) => callTeacherFunction({ action: 'academic_hub' }, token),
-  createAcademicGroup: (token, subjectId, title, description) => callTeacherFunction({ action: 'create_academic_group', subjectId, title, description }, token),
-  addAcademicGroupMember: (token, groupId, profileId) => callTeacherFunction({ action: 'add_academic_group_member', groupId, profileId }, token),
-  createAcademicResource: (token, groupId, title, url, resourceType, description) => callTeacherFunction({ action: 'create_academic_resource', groupId, title, url, resourceType, description }, token),
-  createLessonPlan: (token, payload) => callTeacherFunction({ action: 'create_lesson_plan', ...payload }, token),
-  createAcademicAssessment: (token, payload) => callTeacherFunction({ action: 'create_academic_assessment', ...payload }, token),
-  createAcademicNotice: (token, payload) => callTeacherFunction({ action: 'create_academic_notice', ...payload }, token),
-  chatPeople: (token) => callTeacherFunction({ action: 'chat_people' }, token),
-  chatList: (token, includeHidden = false) => callTeacherFunction({ action: 'chat_list', includeHidden }, token),
-  hideChat: (token, conversationId) => callTeacherFunction({ action: 'hide_chat', conversationId }, token),
-  restoreChat: (token, conversationId) => callTeacherFunction({ action: 'restore_chat', conversationId }, token),
-  createDirectChat: (token, profileId) => callTeacherFunction({ action: 'create_direct_chat', profileId }, token),
-  createChatGroup: (token, title, description, memberIds) => callTeacherFunction({ action: 'create_chat_group', title, description, memberIds }, token),
-  chatMessages: (token, conversationId, limit = 50) => callTeacherFunction({ action: 'chat_messages', conversationId, limit }, token),
-  sendChatMessage: (token, conversationId, message, replyToId = null) => callTeacherFunction({ action: 'send_chat_message', conversationId, message, replyToId }, token),
-  markChatRead: (token, conversationId) => callTeacherFunction({ action: 'mark_chat_read', conversationId }, token),
-  editChatMessage: (token, messageId, message) => callTeacherFunction({ action: 'edit_chat_message', messageId, message }, token),
-  deleteChatMessage: (token, messageId) => callTeacherFunction({ action: 'delete_chat_message', messageId }, token),
-  reactChatMessage: (token, messageId, emoji) => callTeacherFunction({ action: 'react_chat_message', messageId, emoji }, token),
-  pinChatMessage: (token, messageId, pin = true) => callTeacherFunction({ action: 'pin_chat_message', messageId, pin }, token),
-  searchChatMessages: (token, conversationId, query) => callTeacherFunction({ action: 'search_chat_messages', conversationId, query }, token),
-  forwardChatMessage: (token, messageId, targetConversationId) => callTeacherFunction({ action: 'forward_chat_message', messageId, targetConversationId }, token),
-  pushConfig: (token) => callTeacherFunction({ action: 'push_config' }, token),
-  pushSubscribe: (token, subscription) => callTeacherFunction({ action: 'push_subscribe', subscription, userAgent: navigator.userAgent }, token),
-  pushUnsubscribe: (token, endpoint) => callTeacherFunction({ action: 'push_unsubscribe', endpoint }, token),
-  pushTest: (token) => callTeacherFunction({ action: 'push_test' }, token),
-  uploadChatAttachment: (token, conversationId, filename, mimeType, base64, caption = '') => callTeacherFunction({ action: 'upload_chat_attachment', conversationId, filename, mimeType, base64, caption }, token),
+  login: async (loginNumber, password) => {
+    const data = await callEdge('staff-auth', {
+      action: 'login',
+      login_number: String(loginNumber).trim(),
+      password,
+      portal_role: 'teacher',
+    })
+    const teacher = teacherFromStaff(data.staff)
+    return { token: data.token, expires_at: data.expires_at, teacher }
+  },
+  session: (token) => staffSession(token),
+  logout: (token) => callEdge('staff-auth', { action: 'logout' }, token),
+  dashboard: async (token) => {
+    const teacher = currentTeacher()
+    if (!teacher?.id) throw new Error('Taarifa ya mwalimu haipo kwenye session. Ingia tena.')
+    const [requests, notifications, assignments] = await Promise.all([
+      loadRequests(teacher.id),
+      loadNotifications(),
+      loadAssignments(teacher.id),
+    ])
+    const subjectNames = [...new Set(assignments.map(row => row.subjects?.name).filter(Boolean))]
+    const forms = [...new Set(assignments.map(row => row.classes?.name).filter(Boolean))]
+    const schoolActive = teacher.school?.status === 'active'
+    const trialValid = teacher.school?.status === 'trial' &&
+      (!teacher.school?.trial_ends_at || new Date(teacher.school.trial_ends_at).getTime() > Date.now())
+    return {
+      teacher: { ...teacher, subject: subjectNames.join(', '), forms },
+      requests,
+      notifications,
+      subscription_active: schoolActive || trialValid,
+    }
+  },
+  subjectRoster: async (token) => {
+    const teacher = currentTeacher()
+    if (!teacher?.id) throw new Error('Taarifa ya mwalimu haipo kwenye session.')
+    const assignments = await loadAssignments(teacher.id)
+    const classIds = [...new Set(assignments.map(row => row.class_id).filter(Boolean))]
+    if (!classIds.length) return { subjects: [], available_students: [], forms: [] }
+    const enrollments = raise(await supabase.from('student_enrollments')
+      .select('student_id,class_id,status').in('class_id', classIds).eq('status', 'active')) || []
+    const studentIds = [...new Set(enrollments.map(row => row.student_id).filter(Boolean))]
+    const students = studentIds.length
+      ? (raise(await supabase.from('students').select('id,student_number,first_name,middle_name,last_name,gender').in('id', studentIds)) || [])
+      : []
+    const fullName = row => [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ')
+    const forms = [...new Set(assignments.map(row => row.classes?.name).filter(Boolean))]
+    const subjects = [...new Map(assignments.map(row => [row.subject_id, {
+      id: row.subject_id,
+      name: row.subjects?.name || 'Somo',
+      code: row.subjects?.code || '',
+      students: students.filter(student => enrollments.some(enrollment =>
+        enrollment.student_id === student.id && enrollment.class_id === row.class_id
+      )).map(student => ({
+        id: student.id,
+        student_id: student.id,
+        student_number: student.student_number,
+        full_name: fullName(student),
+        form: row.classes?.name || '',
+        gender: student.gender,
+      })),
+    }])).values()]
+    return { subjects, available_students: students.map(student => ({ id: student.id, full_name: fullName(student), student_number: student.student_number })), forms }
+  },
+  addSubjectStudent: () => unsupported('kuongeza mwanafunzi kwenye somo; usajili unasimamiwa na Secretary'),
+  removeSubjectStudent: () => unsupported('kuondoa mwanafunzi kwenye somo; usajili unasimamiwa na Secretary'),
+  listSubjectApprovals: () => unsupported('uhakiki wa uchaguzi wa masomo'),
+  reviewStudentSubject: () => unsupported('uhakiki wa uchaguzi wa masomo'),
+  saveMark: (token, entry) => teacherApi.saveMarksBulk(token, entry.requestSubjectId, [{
+    student_id: entry.studentId,
+    marks: entry.isAbs ? 0 : Number(entry.marks),
+    remarks: entry.isAbs ? 'ABS' : entry.remarks || null,
+  }]),
+  saveMarksBulk: (token, requestSubjectId, entries) => callEdge('result-workflow', {
+    action: 'submit_marks',
+    request_subject_id: requestSubjectId,
+    entries: entries.map(entry => ({
+      student_id: entry.student_id || entry.studentId,
+      marks: entry.isAbs ? 0 : Number(entry.marks),
+      remarks: entry.isAbs ? 'ABS' : entry.remarks || null,
+    })),
+  }, token),
+  clearMark: (token, requestSubjectId, studentId) => callEdge('result-workflow', {
+    action: 'clear_mark',
+    request_subject_id: requestSubjectId,
+    student_id: studentId,
+  }, token),
+  performance: async (token) => {
+    const data = await teacherApi.dashboard(token)
+    const total = data.requests.reduce((sum, item) => sum + Number(item.progress?.students_total || 0), 0)
+    const entered = data.requests.reduce((sum, item) => sum + Number(item.progress?.students_entered || 0), 0)
+    return { requests: data.requests, students_total: total, students_entered: entered }
+  },
+  completeSubject: (token, requestSubjectId) => callEdge('result-workflow', {
+    action: 'complete_subject',
+    request_subject_id: requestSubjectId,
+  }, token),
+  readNotification: async (token, notificationId) => {
+    const result = await supabase.from('staff_notifications')
+      .update({ read_at: new Date().toISOString() }).eq('id', notificationId)
+    raise(result)
+    return { success: true }
+  },
+  deleteReadNotification: async (token, notificationId) => {
+    const result = await supabase.from('staff_notifications').delete().eq('id', notificationId)
+    raise(result)
+    return { success: true }
+  },
+  deleteAllReadNotifications: async () => {
+    const result = await supabase.from('staff_notifications').delete().not('read_at', 'is', null)
+    raise(result)
+    return { success: true }
+  },
+  updateProfile: async (token, updates) => {
+    const teacher = currentTeacher()
+    if (!teacher?.id) throw new Error('Taarifa ya mwalimu haipo kwenye session.')
+    const names = String(updates.full_name || '').trim().split(/\s+/).filter(Boolean)
+    const result = await supabase.from('teachers').update({
+      first_name: names[0] || '',
+      last_name: names.slice(1).join(' ') || '',
+    }).eq('id', teacher.id)
+    raise(result)
+    return { teacher: { ...teacher, full_name: updates.full_name } }
+  },
+  changePin: () => unsupported('kubadilisha PIN; mfumo mpya unatumia password inayosimamiwa na mmiliki'),
+  teachingPreferences: async () => {
+    const roster = await teacherApi.subjectRoster()
+    return { subjectIds: roster.subjects.map(item => item.id), formIds: roster.forms }
+  },
+  saveTeachingPreferences: () => unsupported('kubadilisha masomo na madarasa; mipangilio hii inasimamiwa na mmiliki'),
+  academicHub: async () => {
+    const roster = await teacherApi.subjectRoster()
+    return { subjects: roster.subjects, groups: [], resources: [], lessonPlans: [], assessments: [], notices: [] }
+  },
+  createAcademicGroup: () => unsupported('makundi ya Academic Hub; hayapo kwenye schema ya sasa'),
+  addAcademicGroupMember: () => unsupported('uongezaji wa wanachama wa Academic Hub; haupo kwenye schema ya sasa'),
+  createAcademicResource: () => unsupported('nyenzo za Academic Hub; hazipo kwenye schema ya sasa'),
+  createLessonPlan: () => unsupported('maandalio ya masomo; hayapo kwenye schema ya sasa'),
+  createAcademicAssessment: () => unsupported('mitihani ya Academic Hub; haipo kwenye schema ya sasa'),
+  createAcademicNotice: () => unsupported('matangazo ya Academic Hub; hayapo kwenye schema ya sasa'),
+  chatPeople: async (token) => communication('list_people', {}, token),
+  chatList: async (token, includeHidden = false) => {
+    const result = await communication('list_conversations', { includeHidden }, token)
+    const teacher = currentTeacher()
+    const conversations = (result.conversations || []).map(item => {
+      const other = (item.members || []).find(member => member.staff_id !== teacher?.staff_id)
+      const otherAccount = other?.staff_accounts || {}
+      return {
+        ...item,
+        display_title: item.title || otherAccount.display_name || 'Mazungumzo',
+        other_person: otherAccount,
+        last_message: item.last_message,
+      }
+    })
+    return { conversations }
+  },
+  hideChat: () => unsupported('kuficha mazungumzo'),
+  restoreChat: () => unsupported('kurejesha mazungumzo yaliyofichwa'),
+  createDirectChat: (token, profileId) => communication('create_conversation', {
+    participant_staff_ids: [profileId],
+    conversation_type: 'direct',
+  }, token),
+  createChatGroup: (token, title, description, memberIds) => communication('create_conversation', {
+    participant_staff_ids: memberIds,
+    conversation_type: 'group',
+    title: title || description || 'Kundi la walimu',
+  }, token),
+  chatMessages: (token, conversationId, limit = 50) => communication('list_messages', { conversation_id: conversationId, limit }, token),
+  sendChatMessage: (token, conversationId, message) => communication('send_message', { conversation_id: conversationId, body: message }, token),
+  markChatRead: (token, conversationId) => communication('mark_read', { conversation_id: conversationId }, token),
+  editChatMessage: () => unsupported('kuhariri ujumbe'),
+  deleteChatMessage: () => unsupported('kufuta ujumbe'),
+  reactChatMessage: () => unsupported('reaksheni za ujumbe'),
+  pinChatMessage: () => unsupported('kubandika ujumbe'),
+  searchChatMessages: () => unsupported('kutafuta ujumbe'),
+  forwardChatMessage: () => unsupported('kusambaza ujumbe'),
+  pushConfig: () => unsupported('Push Notifications'),
+  pushSubscribe: () => unsupported('usajili wa Push Notifications'),
+  pushUnsubscribe: () => unsupported('kuondoa usajili wa Push Notifications'),
+  pushTest: () => unsupported('jaribio la Push Notifications'),
+  uploadChatAttachment: () => unsupported('kutuma viambatisho kwenye chat'),
 }
