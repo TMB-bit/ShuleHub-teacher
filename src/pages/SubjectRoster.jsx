@@ -10,7 +10,6 @@ export default function SubjectRoster() {
   const [filter, setFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -43,7 +42,6 @@ export default function SubjectRoster() {
       <p className="muted" style={{textAlign:'left',fontSize:12}}>Mwalimu: {teacher?.full_name || '—'} · Masomo: {teacher?.subject || '—'}</p>
     </div>
     {error && <p className="alert error">{error}</p>}
-    {notice && <p className="alert success">{notice}</p>}
     <section className="panel">
       <div className="panel-heading">
         <div><h2>Orodha ya wanafunzi</h2><p className="muted" style={{textAlign:'left'}}>Masomo na vidato vinavyoonekana ni vile ulivyopangiwa.</p></div>
@@ -52,12 +50,12 @@ export default function SubjectRoster() {
       {loading ? <div className="empty">Inapakia wanafunzi…</div> : !data.subjects.length ? <div className="empty">Hakuna somo lililopangwa kwenye akaunti yako.</div> : <>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
           <label className="block text-sm font-medium">Kidato
-            <select className="w-full rounded-lg border p-3 mt-1" value={formFilter} onChange={e=>{setFormFilter(e.target.value);setCandidateId('');setConfirmRemoveId('')}}>
+            <select className="w-full rounded-lg border p-3 mt-1" value={formFilter} onChange={e=>setFormFilter(e.target.value)}>
               {data.forms.map(form=><option key={form} value={form}>{form}</option>)}
             </select>
           </label>
           <label className="block text-sm font-medium">Somo
-            <select className="w-full rounded-lg border p-3 mt-1" value={subject?.id || ''} onChange={e=>{setSubjectId(e.target.value);setCandidateId('');setConfirmRemoveId('')}}>
+            <select className="w-full rounded-lg border p-3 mt-1" value={subject?.id || ''} onChange={e=>setSubjectId(e.target.value)}>
               {data.subjects.map(item=><option key={item.id} value={item.id}>{item.name}{item.required?' · Lazima':' · Hiari'}</option>)}
             </select>
           </label>
