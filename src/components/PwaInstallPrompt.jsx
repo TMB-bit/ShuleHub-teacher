@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-const INSTALLED_KEY = 'mwiseco_teachers_pwa_installed'
+const INSTALLED_KEY = 'shulehub_teacher_pwa_installed'
+const LEGACY_INSTALLED_KEY = 'mwiseco_teachers_pwa_installed'
 
 function isRunningAsApp() {
   return window.matchMedia?.('(display-mode: standalone)').matches
@@ -11,7 +12,11 @@ function isRunningAsApp() {
 export default function PwaInstallPrompt() {
   const [installEvent, setInstallEvent] = useState(null)
   const [installed, setInstalled] = useState(() => {
-    try { return localStorage.getItem(INSTALLED_KEY) === 'yes' || isRunningAsApp() }
+    try {
+      const saved = localStorage.getItem(INSTALLED_KEY) || localStorage.getItem(LEGACY_INSTALLED_KEY)
+      if (saved === 'yes') localStorage.setItem(INSTALLED_KEY, 'yes')
+      return saved === 'yes' || isRunningAsApp()
+    }
     catch { return isRunningAsApp() }
   })
   const [installing, setInstalling] = useState(false)
@@ -52,7 +57,7 @@ export default function PwaInstallPrompt() {
       if (choice?.outcome === 'accepted') {
         try { localStorage.setItem(INSTALLED_KEY, 'yes') } catch { /* storage may be unavailable */ }
         setInstalled(true)
-        setMessage('Ombi la kusakinisha limekubaliwa. Fungua MWISECO Teachers kupitia icon yake kwenye simu.')
+        setMessage('Ombi la kusakinisha limekubaliwa. Fungua ShuleHub Teacher kupitia icon yake kwenye simu.')
       }
       setInstallEvent(null)
     } catch {
@@ -68,7 +73,7 @@ export default function PwaInstallPrompt() {
     <section className="push-setup-card app-install-card" aria-live="polite">
       <div className="push-setup-icon" aria-hidden="true">📲</div>
       <div className="push-setup-copy">
-        <strong>Weka MWISECO Teachers kwenye simu</strong>
+        <strong>Weka ShuleHub Teacher kwenye simu</strong>
         <p>Sakinisha app ili uifungue moja kwa moja kutoka kwenye icon yake, bila kutafuta tovuti kila mara.</p>
         {message && <small className="push-setup-success">{message}</small>}
         <div className="push-setup-actions">
