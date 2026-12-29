@@ -41,7 +41,7 @@ export default function Layout({ teacher, token, onLogout }) {
   // Usajili ukiisha, ruhusu dashibodi na ukurasa wa malipo pekee.
   useEffect(() => {
     if (loading || data?.subscription_active !== false) return
-    if (!['/dashboard', '/malipo'].includes(location.pathname)) navigate('/dashboard', { replace: true })
+    if (location.pathname !== '/dashboard') navigate('/dashboard', { replace: true })
   }, [loading, data?.subscription_active, location.pathname, navigate])
 
   // Refresh notification data as soon as the server broadcasts a new inbox event.
