@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import logoImg from '/shulehub-logo.jpg'
 import './Welcome.css'
-import PushNotificationSetup from '../components/PushNotificationSetup.jsx'
 import PwaInstallPrompt from '../components/PwaInstallPrompt.jsx'
 
 function initials(name) {
@@ -16,7 +15,7 @@ function greeting() {
   return 'Habari za jioni'
 }
 
-export default function Welcome({ teacher, token }) {
+export default function Welcome({ teacher }) {
   const [imageFailed, setImageFailed] = useState(false)
   const displayName = teacher?.full_name || 'Mwalimu'
   const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
@@ -44,7 +43,6 @@ export default function Welcome({ teacher, token }) {
           <div><span>MASOMO</span><strong>{subjects.length ? subjects.join(', ') : 'Hayajapangwa'}</strong></div>
         </div>
         <div className="gateway-setup-options">
-          <PushNotificationSetup token={token} teacherId={teacher?.id} />
           <PwaInstallPrompt />
         </div>
         <Link to="/dashboard" className="gateway-enter-button">INGIA KWENYE MFUMO <span>→</span></Link>
