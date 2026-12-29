@@ -45,7 +45,8 @@ function teacherFromStaff(staff) {
   return {
     id: staff.teacher_id,
     staff_id: staff.id,
-    username: staff.username || '',
+    login_number: String(staff.login_number ?? ''),
+    username: staff.username || String(staff.login_number ?? ''),
     full_name: staff.display_name || 'Mwalimu',
     email: staff.email || '',
     role: 'teacher',
@@ -138,11 +139,10 @@ async function communication(action, payload, token) {
 }
 
 export const teacherApi = {
-  login: async (schoolCode, username, password) => {
+  login: async (loginNumber, password) => {
     const data = await callEdge('staff-auth', {
       action: 'login',
-      school_code: schoolCode,
-      username,
+      login_number: String(loginNumber).trim(),
       password,
       portal_role: 'teacher',
     })
