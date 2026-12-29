@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom'
 import logoImg from '/shulehub-logo.jpg'
-import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subscriptionActive = true }) {
   const navItems = [
@@ -10,12 +9,10 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
     { path: '/utendaji', label: 'Teacher Performance', icon: '↗', group: 'KITUO KIKUU' },
     { path: '/taarifa', label: 'Taarifa', icon: '♧', group: 'MAWASILIANO' },
     { path: '/chat', label: 'Teachers Chat', icon: '▤', group: 'MAWASILIANO' },
-    { path: '/academic-hub', label: 'Academic Hub', icon: '⌂', group: 'RASILIMALI' },
     { path: '/malipo', label: 'Malipo na Subscription', icon: '¤', group: 'AKAUNTI' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '◎', group: 'AKAUNTI' },
     { path: '/settings', label: 'Settings', icon: '⚙', group: 'AKAUNTI' },
   ]
-  if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '▧', group: 'KITUO KIKUU' })
   const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
   const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
   const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
