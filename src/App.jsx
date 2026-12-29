@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import { teacherApi } from './services/teacherApi.js'
-import { teacherHasElectiveSubject } from './lib/electiveSubjects.js'
 import logoImg from '/shulehub-logo.jpg'
 import Payments from './pages/Payments.jsx'
 
@@ -15,11 +14,9 @@ import Requests from './pages/Requests.jsx'
 import Notifications from './pages/Notifications.jsx'
 import Profile from './pages/Profile.jsx'
 import Settings from './pages/Settings.jsx'
-import SubjectApprovals from './pages/SubjectApprovals.jsx'
 import TeacherPerformance from './pages/TeacherPerformance.jsx'
 import SubjectRoster from './pages/SubjectRoster.jsx'
 import Chat from './pages/Chat.jsx'
-import AcademicHub from './pages/AcademicHub.jsx'
 
 const SESSION_KEY = 'mwiseco_teacher_session'
 const TEACHER_IDENTITY_KEY = 'mwiseco_teacher_notification_identity'
@@ -178,10 +175,8 @@ export default function App() {
             <Route path="/maombi" element={<Requests />} />
             <Route path="/wanafunzi-wa-somo" element={<SubjectRoster />} />
             <Route path="/utendaji" element={<TeacherPerformance />} />
-            <Route path="/uhakiki-masomo" element={teacherHasElectiveSubject(session.teacher) ? <SubjectApprovals /> : <Navigate to="/dashboard" replace />} />
             <Route path="/taarifa" element={<Notifications />} />
             <Route path="/chat" element={<Chat />} />
-            <Route path="/academic-hub" element={<AcademicHub />} />
             <Route path="/wasifu" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
