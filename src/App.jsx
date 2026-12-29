@@ -83,13 +83,13 @@ function Login({ onLogin }) {
   )
 }
 export default function App() {
+  const [session, setSession] = useState(null)
+  const [checking, setChecking] = useState(true)
+
   useEffect(() => {
     const schoolName = session?.teacher?.school?.name || session?.teacher?.school_name
     document.title = schoolName ? `${schoolName} | Teacher Portal | ShuleHub` : 'ShuleHub Teacher Portal'
   }, [session?.teacher?.school?.name, session?.teacher?.school_name])
-
-  const [session, setSession] = useState(null)
-  const [checking, setChecking] = useState(true)
 
   useEffect(() => {
     let active = true
