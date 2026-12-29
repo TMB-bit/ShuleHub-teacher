@@ -76,11 +76,13 @@ export default function Settings() {
     }
     setSavingPassword(true)
     try {
-      await teacherApi.changePassword(token, currentPassword, newPassword)
+      const result = await teacherApi.changePassword(token, currentPassword, newPassword)
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      setNotice('Password imebadilishwa. Kikao hiki kinaendelea; vifaa vingine vimeondolewa kwenye akaunti.')
+      setNotice(result?.sessions_revoked === false
+        ? 'Password imebadilishwa, lakini baadhi ya vifaa vingine havikuweza kutolewa. Wasiliana na mmiliki wa shule ili akague vikao vya akaunti.'
+        : 'Password imebadilishwa. Kikao hiki kinaendelea; vikao vingine vimeondolewa kwenye akaunti.')
     } catch (err) {
       setError(err.message || 'Imeshindikana kubadilisha password.')
     } finally {
