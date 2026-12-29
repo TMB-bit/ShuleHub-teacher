@@ -36,21 +36,20 @@ function rememberTeacherIdentity(teacher) {
 }
 
 function Login({ onLogin }) {
-  const [schoolCode, setSchoolCode] = useState('')
-  const [username, setUsername] = useState('')
+  const [loginNumber, setLoginNumber] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || !schoolCode.trim() || !username.trim() || !password) return
+    if (busy || !loginNumber.trim() || !password) return
     setBusy(true)
     setError('')
     try {
-      await onLogin(schoolCode.trim().toLowerCase(), username.trim().toLowerCase(), password)
+      await onLogin(loginNumber.trim(), password)
     } catch (err) {
-      setError(err.message || 'Imeshindikana kuingia. Hakiki school code, username na password.')
+      setError(err.message || 'Imeshindikana kuingia. Hakiki namba ya mtumishi na password.')
     } finally {
       setBusy(false)
     }
@@ -63,15 +62,11 @@ function Login({ onLogin }) {
         <h1>ShuleHub Teacher</h1>
         <p className="muted">Ingia kwenye shule yako ili kuona madarasa na majukumu uliyopangiwa.</p>
         <form onSubmit={submit} className="stack login-pin-form">
-          <label htmlFor="teacher-school-code">School code</label>
-          <input id="teacher-school-code" name="school_code" autoCapitalize="none" autoCorrect="off"
-            value={schoolCode} onChange={event => setSchoolCode(event.target.value.toLowerCase())}
-            autoComplete="organization" placeholder="Mfano: shule-yako-secondary" required
-            style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
-          <label htmlFor="teacher-username">Username</label>
-          <input id="teacher-username" name="username" autoCapitalize="none" autoCorrect="off"
-            value={username} onChange={event => setUsername(event.target.value.toLowerCase())}
-            autoComplete="username" placeholder="Username yako" required
+          <label htmlFor="teacher-login-number">Namba ya mtumishi</label>
+          <input id="teacher-login-number" name="login_number" type="text" inputMode="numeric"
+            pattern="[0-9]{6,18}" maxLength={18} autoComplete="username"
+            value={loginNumber} onChange={event => setLoginNumber(event.target.value.replace(/[^0-9]/g, '').slice(0, 18))}
+            placeholder="Mfano: 100001" required
             style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
           <label htmlFor="teacher-password">Password</label>
           <input id="teacher-password" name="password" value={password}
@@ -80,12 +75,12 @@ function Login({ onLogin }) {
             style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
           {error && <p className="alert error" role="alert">{error}</p>}
           {!isSupabaseConfigured && <p className="alert warning">Weka mipangilio ya Supabase kwenye .env.local</p>}
-          <button type="submit" disabled={busy || !isSupabaseConfigured || !schoolCode.trim() || !username.trim() || !password}
+          <button type="submit" disabled={busy || !isSupabaseConfigured || !loginNumber.trim() || !password}
             className="gateway-enter-button" style={{ width:'100%', border:0, cursor: busy?'wait':'pointer', opacity:busy?0.7:1 }}>
             {busy ? 'Inathibitisha akaunti…' : 'INGIA KWENYE MFUMO'}
           </button>
         </form>
-        <p className="login-footer">Tumia school code, username na password ulizopewa na mmiliki wa shule.</p>
+        <p className="login-footer">Tumia namba ya mtumishi na password ulizopewa na mmiliki wa shule.</p>
       </section>
     </main>
   )
@@ -150,8 +145,8 @@ export default function App() {
     setSession(null)
   }
 
-  async function login(schoolCode, username, password) {
-    const result = await teacherApi.login(schoolCode, username, password)
+  async function login(loginNumber, password) {
+    const result = await teacherApi.login(loginNumber, password)
     const next = { token: result.token, teacher: result.teacher }
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
     rememberTeacherIdentity(result.teacher)
