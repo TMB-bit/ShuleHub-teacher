@@ -10,11 +10,10 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
     { path: '/utendaji', label: 'Teacher Performance', icon: '↗', group: 'KITUO KIKUU' },
     { path: '/taarifa', label: 'Taarifa', icon: '♧', group: 'MAWASILIANO' },
     { path: '/chat', label: 'Teachers Chat', icon: '▤', group: 'MAWASILIANO' },
-    { path: '/malipo', label: 'Malipo na Subscription', icon: '¤', group: 'AKAUNTI' },
     { path: '/wasifu', label: 'Wasifu Wangu', icon: '◎', group: 'AKAUNTI' },
     { path: '/settings', label: 'Settings', icon: '⚙', group: 'AKAUNTI' },
   ]
-  const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
+  const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => item.path === '/dashboard')
   const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
   const logoUrl = schoolLogoUrl(teacher?.school?.logo_path)
   const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
