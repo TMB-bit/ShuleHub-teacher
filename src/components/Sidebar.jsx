@@ -17,7 +17,8 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
   ]
   if (teacherHasElectiveSubject(teacher)) navItems.splice(4, 0, { path: '/uhakiki-masomo', label: 'Uhakiki wa Masomo', icon: '▧', group: 'KITUO KIKUU' })
   const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
-  const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'\n  const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+  const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
+  const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   const groups = [...new Set(visibleNavItems.map(item => item.group))]
 
   return (
