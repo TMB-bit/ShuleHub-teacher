@@ -254,20 +254,42 @@ export const teacherApi = {
   updateProfile: async (token, updates) => {
     const teacher = currentTeacher()
     if (!teacher?.id) throw new Error('Taarifa ya mwalimu haipo kwenye session.')
-    const names = String(updates.full_name || '').trim().split(/\s+/).filter(Boolean)
-    const result = await supabase.from('teachers').update({
-      first_name: names[0] || '',
-      last_name: names.slice(1).join(' ') || '',
-    }).eq('id', teacher.id)
-    raise(result)
-    return { teacher: { ...teacher, full_name: updates.full_name } }
+    const displayName = String(updates.full_name || '').trim().replace(/\s+/g, ' ')
+    if (displayName.length < 2 || displayName.length > 120) {
+      throw new Error('Jina kamili liwe na herufi 2 hadi 120.')
+    }
+    const result = await callEdge('staff-auth', {
+      action: 'update_profile',
+      portal_role: 'teacher',
+      display_name: displayName,
+    }, token)
+    const nextTeacher = { ...teacher, full_name: result?.staff?.display_name || displayName }
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}')
+      if (saved?.data?.teacher) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+          ...saved,
+          data: { ...saved.data, teacher: { ...saved.data.teacher, full_name: nextTeacher.full_name } },
+        }))
+      }
+    } catch {
+      throw new Error('Jina limehifadhiwa lakini session ya kifaa haikusasishwa. Ingia tena.')
+    }
+    return { teacher: nextTeacher }
   },
-  changePin: () => unsupported('kubadilisha PIN; mfumo mpya unatumia password inayosimamiwa na mmiliki'),
+  changePassword: (token, currentPassword, newPassword) => callEdge('staff-auth', {
+    action: 'change_password',
+    portal_role: 'teacher',
+    current_password: currentPassword,
+    new_password: newPassword,
+  }, token),
   teachingPreferences: async () => {
     const roster = await teacherApi.subjectRoster()
-    return { subjectIds: roster.subjects.map(item => item.id), formIds: roster.forms }
+    return {
+      subjects: roster.subjects.map(item => ({ id: item.id, name: item.name, code: item.code || '' })),
+      forms: roster.forms.map(name => ({ id: name, name })),
+    }
   },
-  saveTeachingPreferences: () => unsupported('kubadilisha masomo na madarasa; mipangilio hii inasimamiwa na mmiliki'),
   academicHub: async () => {
     const roster = await teacherApi.subjectRoster()
     return { subjects: roster.subjects, groups: [], resources: [], lessonPlans: [], assessments: [], notices: [] }
