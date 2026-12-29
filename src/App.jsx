@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import { teacherApi } from './services/teacherApi.js'
 import { teacherHasElectiveSubject } from './lib/electiveSubjects.js'
-import logoImg from './assets/logo.png'
+import logoImg from '/shulehub-logo.jpg'
 import Payments from './pages/Payments.jsx'
 
 // Pages & Layout

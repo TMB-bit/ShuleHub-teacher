@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import logoImg from '../assets/logo.png'
+import logoImg from '/shulehub-logo.jpg'
 import { teacherHasElectiveSubject } from '../lib/electiveSubjects.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subscriptionActive = true }) {

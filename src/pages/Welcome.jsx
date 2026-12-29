@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import logoImg from '../assets/logo.png'
+import logoImg from '/shulehub-logo.jpg'
 import './Welcome.css'
 import PushNotificationSetup from '../components/PushNotificationSetup.jsx'
 import PwaInstallPrompt from '../components/PwaInstallPrompt.jsx'
