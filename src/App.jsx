@@ -36,92 +36,96 @@ function rememberTeacherIdentity(teacher) {
 }
 
 function Login({ onLogin }) {
-  const [pin, setPin] = useState('')
+  const [schoolCode, setSchoolCode] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [pinStatus, setPinStatus] = useState('idle')
 
-  async function submitPin(value) {
-    if (busy || value.length !== 4 || !isSupabaseConfigured) return
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || !schoolCode.trim() || !username.trim() || !password) return
     setBusy(true)
     setError('')
-    setPinStatus('checking')
     try {
-      await onLogin(value)
-      setPinStatus('success')
+      await onLogin(schoolCode.trim().toLowerCase(), username.trim().toLowerCase(), password)
     } catch (err) {
-      setError(err.message || 'PIN si sahihi. Jaribu tena.')
-      setPinStatus('error')
+      setError(err.message || 'Imeshindikana kuingia. Hakiki school code, username na password.')
     } finally {
       setBusy(false)
     }
   }
 
-  function handlePinChange(event) {
-    const value = event.target.value.replace(/\D/g, '').slice(0, 4)
-    setPin(value)
-    if (pinStatus === 'error') {
-      setPinStatus('idle')
-      setError('')
-    }
-    if (value.length === 4) submitPin(value)
-  }
-
   return (
     <main className="login-shell">
       <section className="login-card">
-        <img src={logoImg} alt="MWISECO Logo" className="brand-logo" />
-        <h1>MWISECO Teachers</h1>
-        <p className="muted">Karibu tena, mwalimu. Ingiza PIN yako kuendelea.</p>
-        <form onSubmit={event => event.preventDefault()} className="stack login-pin-form">
-          <label htmlFor="teacher-pin">PIN ya mwalimu</label>
-          <div className={`pin-entry ${pinStatus === 'error' ? 'has-error' : ''} ${pinStatus === 'success' ? 'has-success' : ''}`}>
-            <div className="pin-boxes" aria-hidden="true">
-              {[0, 1, 2, 3].map(index => (
-                <span className={`pin-box ${pinStatus === 'error' ? 'invalid' : ''} ${pinStatus === 'success' ? 'valid' : ''} ${pin.length > index && pinStatus !== 'error' ? 'filled' : ''}`} key={index}>
-                  {pin.length > index ? '•' : ''}
-                </span>
-              ))}
-            </div>
-            <input id="teacher-pin" className="pin-real-input" value={pin} onChange={handlePinChange} type="password" inputMode="numeric" autoComplete="current-password" maxLength={4} pattern="[0-9]{4}" autoFocus required aria-label="Ingiza PIN ya tarakimu nne" disabled={busy} />
-          </div>
-          <p className="pin-hint">{busy ? 'Inathibitisha PIN…' : 'Ingiza tarakimu nne. Mfumo utaingia moja kwa moja.'}</p>
+        <img src={logoImg} alt="ShuleHub" className="brand-logo" />
+        <h1>ShuleHub Teacher</h1>
+        <p className="muted">Ingia kwenye shule yako ili kuona madarasa na majukumu uliyopangiwa.</p>
+        <form onSubmit={submit} className="stack login-pin-form">
+          <label htmlFor="teacher-school-code">School code</label>
+          <input id="teacher-school-code" name="school_code" autoCapitalize="none" autoCorrect="off"
+            value={schoolCode} onChange={event => setSchoolCode(event.target.value.toLowerCase())}
+            autoComplete="organization" placeholder="Mfano: shule-yako-secondary" required
+            style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
+          <label htmlFor="teacher-username">Username</label>
+          <input id="teacher-username" name="username" autoCapitalize="none" autoCorrect="off"
+            value={username} onChange={event => setUsername(event.target.value.toLowerCase())}
+            autoComplete="username" placeholder="Username yako" required
+            style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
+          <label htmlFor="teacher-password">Password</label>
+          <input id="teacher-password" name="password" value={password}
+            onChange={event => setPassword(event.target.value)} type="password"
+            autoComplete="current-password" required placeholder="Weka password yako"
+            style={{ width:'100%', boxSizing:'border-box', padding:'14px 16px', borderRadius:12, border:'1px solid var(--border, #cbd5e1)', background:'var(--card, #fff)', color:'var(--text-primary, #0f172a)' }} />
           {error && <p className="alert error" role="alert">{error}</p>}
           {!isSupabaseConfigured && <p className="alert warning">Weka mipangilio ya Supabase kwenye .env.local</p>}
+          <button type="submit" disabled={busy || !isSupabaseConfigured || !schoolCode.trim() || !username.trim() || !password}
+            className="gateway-enter-button" style={{ width:'100%', border:0, cursor: busy?'wait':'pointer', opacity:busy?0.7:1 }}>
+            {busy ? 'Inathibitisha akaunti…' : 'INGIA KWENYE MFUMO'}
+          </button>
         </form>
-        <p className="login-footer">MWISHO WA SHAMBA SECONDARY SCHOOL</p>
+        <p className="login-footer">Tumia school code, username na password ulizopewa na mmiliki wa shule.</p>
       </section>
     </main>
   )
 }
-
 export default function App() {
   const [session, setSession] = useState(null)
   const [checking, setChecking] = useState(true)
 
   useEffect(() => {
-    const saved = localStorage.getItem(SESSION_KEY)
-    if (saved) {
+    let active = true
+    const restoreSession = async () => {
       try {
+        const saved = localStorage.getItem(SESSION_KEY)
+        if (!saved) return
         const parsed = JSON.parse(saved)
         const lastActive = Number(parsed?.lastActive)
         const age = Date.now() - lastActive
         const validSession = typeof parsed?.data?.token === 'string'
           && parsed.data.token.length > 0
-          && parsed.data.teacher
           && Number.isFinite(lastActive)
           && age >= 0
           && age < TIMEOUT_MS
-        if (validSession) {
-          setSession(parsed.data)
-          rememberTeacherIdentity(parsed.data.teacher)
+        if (!validSession) {
+          localStorage.removeItem(SESSION_KEY)
+          return
         }
-        else localStorage.removeItem(SESSION_KEY)
+        const verified = await teacherApi.session(parsed.data.token)
+        if (!active) return
+        const next = { token: parsed.data.token, teacher: verified.teacher }
+        setSession(next)
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive }))
+        rememberTeacherIdentity(next.teacher)
       } catch {
         localStorage.removeItem(SESSION_KEY)
+      } finally {
+        if (active) setChecking(false)
       }
     }
-    setChecking(false)
+    void restoreSession()
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -146,14 +150,11 @@ export default function App() {
     setSession(null)
   }
 
-  async function login(pin) {
-    const result = await teacherApi.login(pin)
+  async function login(schoolCode, username, password) {
+    const result = await teacherApi.login(schoolCode, username, password)
     const next = { token: result.token, teacher: result.teacher }
     localStorage.setItem(SESSION_KEY, JSON.stringify({ data: next, lastActive: Date.now() }))
     rememberTeacherIdentity(result.teacher)
-    await new Promise(resolve => window.setTimeout(resolve, 450))
-    // Always show the welcome gateway after a successful PIN login, even if the
-    // browser was left on /dashboard when the previous session expired.
     window.history.replaceState(null, '', '/')
     setSession(next)
   }
