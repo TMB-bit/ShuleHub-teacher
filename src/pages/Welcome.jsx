@@ -19,6 +19,7 @@ function greeting() {
 export default function Welcome({ teacher, token }) {
   const [imageFailed, setImageFailed] = useState(false)
   const displayName = teacher?.full_name || 'Mwalimu'
+  const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
   const imageUrl = teacher?.image_url || ''
   const forms = Array.isArray(teacher?.forms) ? teacher.forms : (teacher?.forms ? [teacher.forms] : [])
   const subjects = String(teacher?.subject || '').split(/[,;|]/).map(value => value.trim()).filter(Boolean)
@@ -27,11 +28,11 @@ export default function Welcome({ teacher, token }) {
     <main className="welcome-gateway">
       <div className="welcome-gateway-glow" />
       <header className="welcome-gateway-header">
-        <img src={logoImg} alt="Mwisho wa Shamba Secondary School" />
-        <div><strong>MWISECO TEACHERS</strong><span>TEACHER PORTAL</span></div>
+        <img src={logoImg} alt={schoolName} />
+        <div><strong>{schoolName}</strong><span>TEACHER PORTAL</span></div>
       </header>
       <section className="welcome-gateway-card">
-        <div className="gateway-school-label">MWISHO WA SHAMBA SECONDARY SCHOOL</div>
+        <div className="gateway-school-label">{schoolName}</div>
         <div className="gateway-avatar">
           {imageUrl && !imageFailed ? <img src={imageUrl} alt={displayName} onError={() => setImageFailed(true)} /> : <span>{initials(displayName)}</span>}
         </div>
@@ -49,7 +50,7 @@ export default function Welcome({ teacher, token }) {
         <Link to="/dashboard" className="gateway-enter-button">INGIA KWENYE MFUMO <span>→</span></Link>
         <p className="gateway-footer">Salama na karibu kuendelea na majukumu yako.</p>
       </section>
-      <footer className="welcome-gateway-bottom">MWISECO · TEACHERS MANAGEMENT SYSTEM</footer>
+      <footer className="welcome-gateway-bottom">SHULEHUB · TEACHERS</footer>
     </main>
   )
 }
