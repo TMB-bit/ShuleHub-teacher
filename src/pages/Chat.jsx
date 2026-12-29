@@ -315,7 +315,7 @@ export default function Chat() {
               const own = item.sender_staff_id === teacher?.staff_id || item.sender_staff_id === teacher?.id
               return <Fragment key={item.id}>{separator}<article className={`chat-bubble-wrap ${own ? 'own' : 'other'}`}>
                 <div className="chat-bubble">
-                  {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">{item.sender_name || "Mwalimu"}</strong>}
+                  {!own && selected.conversation_type === 'group' && <strong className="chat-sender-name">{people.find(person => person.id === item.sender_staff_id)?.full_name || 'Mwalimu'}</strong>}
                   <p>{item.deleted_at ? 'Ujumbe umefutwa.' : item.body}</p>
                   <div className="chat-message-meta"><time>{timeLabel(item.created_at)}{item.edited_at ? ' · imehaririwa' : ''}</time></div>
                 </div>
