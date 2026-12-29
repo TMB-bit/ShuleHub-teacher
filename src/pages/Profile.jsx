@@ -7,6 +7,7 @@ export default function Profile() {
   const [imageFailed, setImageFailed] = useState(false)
   const imageUrl = teacher?.image_url || ''
   const fullName = teacher?.full_name || 'Mwalimu'
+  const schoolName = teacher?.school?.name || teacher?.school_name || 'ShuleHub'
   const initial = fullName.trim().charAt(0).toUpperCase() || 'M'
 
   const details = [
@@ -20,7 +21,7 @@ export default function Profile() {
     <main className="teacher-profile-page">
       <header className="teacher-profile-heading">
         <div>
-          <span className="teacher-profile-eyebrow">MWISECO TEACHERS / MY ACCOUNT</span>
+          <span className="teacher-profile-eyebrow">SHULEHUB TEACHER / AKAUNTI YANGU</span>
           <h1>Wasifu Wangu</h1>
           <p>Taarifa zako binafsi na za kitaaluma ndani ya mfumo wa shule.</p>
         </div>
@@ -45,7 +46,7 @@ export default function Profile() {
           <div className="teacher-profile-status"><i /> Akaunti inafanya kazi</div>
         </div>
         <div className="teacher-profile-id-art" aria-hidden="true">
-          <span>MWISECO</span><strong>PROFILE</strong><small>MWISHO WA SHAMBA</small>
+          <span>SHULEHUB</span><strong>PROFILE</strong><small>{schoolName}</small>
         </div>
       </section>
 
@@ -77,8 +78,8 @@ export default function Profile() {
       </section>
 
       <footer className="teacher-profile-footer">
-        <span>MWISECO TEACHERS</span>
-        <span>Mwisho wa Shamba Secondary School</span>
+        <span>SHULEHUB TEACHER</span>
+        <span>{schoolName}</span>
       </footer>
     </main>
   )
