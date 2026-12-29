@@ -65,7 +65,7 @@ export default function Dashboard() {
           {loading ? <div className="pro-empty-state">Inapakia…</div> : requests.length === 0 ? <div className="pro-empty-state">Hakuna shughuli mpya kwa sasa.</div> : <div className="pro-activity-list">{requests.slice(0,5).map(item => <div className="pro-activity-row" key={item.id}><span className={`pro-activity-icon ${item.progress?.status === 'completed' ? 'is-done' : 'is-open'}`}>{item.progress?.status === 'completed' ? '✓' : '◷'}</span><div className="pro-activity-main"><strong>{item.subject_name || 'Somo'}</strong><span>{item.request?.title || 'Matokeo'} · Kidato cha {item.request?.form || '—'}</span></div><span className={`pro-activity-status ${item.progress?.status === 'completed' ? 'status-done' : 'status-open'}`}>{item.progress?.status === 'completed' ? 'Imekamilika' : 'Inaendelea'}</span></div>)}</div>}
         </article>
       </section>
-      <footer className="pro-dash-footer"><span>SHULEHUB · MWISHO WA SHAMBA SECONDARY SCHOOL</span><span>TEACHER WORKSPACE</span></footer>
+      <footer className="pro-dash-footer"><span>SHULEHUB · {teacher?.school?.name || teacher?.school_name || 'Shule yako'}</span><span>TEACHER WORKSPACE</span></footer>
     </main>
   )
 }
