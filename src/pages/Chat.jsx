@@ -243,7 +243,7 @@ export default function Chat() {
   return <section className="chat-page">
     <header className="chat-page-heading">
       <div>
-        <span className="chat-eyebrow">MWISECO • STAFF COMMUNITY</span>
+        <span className="chat-eyebrow">SHULEHUB • STAFF COMMUNITY</span>
         <h1>Teachers Chat</h1>
         <p>Mawasiliano, ushirikiano na majadiliano ya kitaaluma ya walimu.</p>
       </div>

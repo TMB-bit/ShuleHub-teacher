@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import logoImg from '/shulehub-logo.jpg'
+import { schoolLogoUrl } from '../lib/supabase.js'
 import './Welcome.css'
 import PwaInstallPrompt from '../components/PwaInstallPrompt.jsx'
 
@@ -19,6 +20,7 @@ export default function Welcome({ teacher }) {
   const [imageFailed, setImageFailed] = useState(false)
   const displayName = teacher?.full_name || 'Mwalimu'
   const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
+  const logoUrl = schoolLogoUrl(teacher?.school?.logo_path)
   const imageUrl = teacher?.image_url || ''
   const forms = Array.isArray(teacher?.forms) ? teacher.forms : (teacher?.forms ? [teacher.forms] : [])
   const subjects = String(teacher?.subject || '').split(/[,;|]/).map(value => value.trim()).filter(Boolean)
@@ -27,7 +29,7 @@ export default function Welcome({ teacher }) {
     <main className="welcome-gateway">
       <div className="welcome-gateway-glow" />
       <header className="welcome-gateway-header">
-        <img src={logoImg} alt={schoolName} />
+        <img src={logoUrl || logoImg} alt={schoolName} />
         <div><strong>{schoolName}</strong><span>TEACHER PORTAL</span></div>
       </header>
       <section className="welcome-gateway-card">

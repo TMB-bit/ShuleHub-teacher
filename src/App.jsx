@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import { teacherApi } from './services/teacherApi.js'
 import logoImg from '/shulehub-logo.jpg'
-import Payments from './pages/Payments.jsx'
 
 // Pages & Layout
 import Layout from './components/Layout.jsx'
@@ -85,6 +84,11 @@ function Login({ onLogin }) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [checking, setChecking] = useState(true)
+
+  useEffect(() => {
+    const schoolName = session?.teacher?.school?.name || session?.teacher?.school_name
+    document.title = schoolName ? `${schoolName} | Teacher Portal | ShuleHub` : 'ShuleHub Teacher Portal'
+  }, [session?.teacher?.school?.name, session?.teacher?.school_name])
 
   useEffect(() => {
     let active = true
@@ -171,7 +175,6 @@ export default function App() {
           <Route path="/" element={<Welcome teacher={session.teacher} token={session.token} />} />
           <Route element={<Layout teacher={session.teacher} token={session.token} onLogout={logout} />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/malipo" element={<Payments />} />
             <Route path="/maombi" element={<Requests />} />
             <Route path="/wanafunzi-wa-somo" element={<SubjectRoster />} />
             <Route path="/utendaji" element={<TeacherPerformance />} />

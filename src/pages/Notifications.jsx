@@ -20,7 +20,7 @@ function formatDate(value) {
 }
 
 export default function Notifications() {
-  const { data, token, refresh } = useOutletContext()
+  const { data, token, refresh, teacher } = useOutletContext()
   const notifications = Array.isArray(data?.notifications) ? data.notifications : []
   const [filter, setFilter] = useState('all')
   const [busyId, setBusyId] = useState('')
@@ -86,7 +86,7 @@ export default function Notifications() {
     <main className="teacher-inbox-page">
       <header className="inbox-masthead">
         <div className="inbox-masthead-copy">
-          <span className="inbox-overline"><i /> MWISHO WA SHAMBA · COMMUNICATION HUB</span>
+          <span className="inbox-overline"><i /> {teacher?.school?.name || teacher?.school_name || 'ShuleHub'} · COMMUNICATION HUB</span>
           <h1>Kituo cha <em>taarifa</em></h1>
           <p>Ujumbe muhimu kutoka uongozi wa shule, sehemu moja na kwa mpangilio.</p>
         </div>
