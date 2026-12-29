@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import logoImg from '/shulehub-logo.jpg'
+import { schoolLogoUrl } from '../lib/supabase.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subscriptionActive = true }) {
   const navItems = [
@@ -15,6 +16,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
   ]
   const visibleNavItems = subscriptionActive ? navItems : navItems.filter(item => ['/dashboard', '/malipo'].includes(item.path))
   const schoolName = teacher?.school_name || teacher?.school?.name || 'ShuleHub'
+  const logoUrl = schoolLogoUrl(teacher?.school?.logo_path)
   const initials = (teacher?.full_name || 'Mwalimu').trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   const groups = [...new Set(visibleNavItems.map(item => item.group))]
 
@@ -23,7 +25,7 @@ export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subsc
       <div className={'backdrop ' + (isOpen ? 'open' : '')} onClick={closeSidebar}></div>
       <aside className={'sidebar ' + (isOpen ? 'open' : '')}>
         <div className="sidebar-brand">
-          <div className="sidebar-brand-mark"><img src={teacher?.school?.logo_path || logoImg} alt={schoolName + ' logo'} /></div>
+          <div className="sidebar-brand-mark"><img src={logoUrl || logoImg} alt={schoolName + ' logo'} /></div>
           <div className="sidebar-brand-copy"><strong>{schoolName}</strong><span>TEACHER PORTAL</span></div>
           <span className="sidebar-brand-status" title="Mfumo uko tayari"></span>
         </div>
