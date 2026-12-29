@@ -38,7 +38,7 @@ export default function Layout({ teacher, token, onLogout }) {
 
   useEffect(() => { refresh() }, [refresh])
 
-  // Usajili ukiisha, ruhusu dashibodi na ukurasa wa malipo pekee.
+  // Akaunti isiyokuwa hai inaweza kufikia dashibodi pekee.
   useEffect(() => {
     if (loading || data?.subscription_active !== false) return
     if (location.pathname !== '/dashboard') navigate('/dashboard', { replace: true })
