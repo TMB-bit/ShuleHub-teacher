@@ -1,0 +1,35 @@
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.panel-heading h2 { font-size: 18px; font-weight: 600; }
+.count { background: var(--surface-hover); border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+
+/* Orodha ya Maombi */
+.request-list { display: flex; flex-direction: column; gap: 12px; }
+.request { 
+  display: flex; justify-content: space-between; align-items: center; 
+  padding: 16px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); 
+}
+.request strong { font-size: 15px; display: block; margin-bottom: 4px; }
+.request p { color: var(--text-muted); font-size: 13px; margin: 0 0 6px 0; }
+.request small { color: var(--primary); font-size: 12px; font-weight: 500; }
+.request-actions { display: flex; gap: 8px; }
+
+/* Fomu ya Kuingiza Alama */
+.entry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.entry-grid button { grid-column: span 2; margin-top: 8px; background: var(--primary); color: #000; }
+.entry-grid button:hover:not(:disabled) { background: #16a34a; }
+.hint { font-size: 12px; color: var(--text-muted); margin-top: 16px; line-height: 1.5; }
+.icon-button { background: transparent; color: var(--text-muted); font-size: 20px; border: none; cursor: pointer; padding: 8px; border-radius: 6px; }
+.icon-button:hover { background: var(--surface-hover); color: var(--text); }
+
+.empty { text-align: center; padding: 40px 20px; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 10px; font-size: 14px; }
+
+@media (max-width: 768px) {
+  .request { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .request-actions { width: 100%; }
+  .request-actions button { flex: 1; }
+  .entry-grid { grid-template-columns: 1fr; }
+  .entry-grid button { grid-column: span 1; }
+}
+
+@keyframes mwMarkErrorPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.72); } }
