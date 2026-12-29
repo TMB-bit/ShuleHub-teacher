@@ -220,12 +220,11 @@ export const teacherApi = {
       remarks: entry.isAbs ? 'ABS' : entry.remarks || null,
     })),
   }, token),
-  clearMark: async (token, requestSubjectId, studentId) => {
-    const result = await supabase.from('exam_results').delete()
-      .eq('result_request_subject_id', requestSubjectId).eq('student_id', studentId)
-    raise(result)
-    return { success: true }
-  },
+  clearMark: (token, requestSubjectId, studentId) => callEdge('result-workflow', {
+    action: 'clear_mark',
+    request_subject_id: requestSubjectId,
+    student_id: studentId,
+  }, token),
   performance: async (token) => {
     const data = await teacherApi.dashboard(token)
     const total = data.requests.reduce((sum, item) => sum + Number(item.progress?.students_total || 0), 0)
