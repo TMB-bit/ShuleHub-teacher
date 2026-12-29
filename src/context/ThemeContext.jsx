@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
-const STORAGE_KEY = 'mwiseco_teacher_theme_preference'
+const STORAGE_KEY = 'shulehub_teacher_theme_preference'
+const LEGACY_STORAGE_KEY = 'mwiseco_teacher_theme_preference'
 const ThemeContext = createContext(null)
 
 function getTimeTheme(date = new Date()) {
@@ -24,7 +25,10 @@ function getNextBoundary(date = new Date()) {
 
 function readPreference() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
+    if (raw) localStorage.setItem(STORAGE_KEY, raw)
+    localStorage.removeItem(LEGACY_STORAGE_KEY)
+    const saved = JSON.parse(raw || 'null')
     if (saved && ['light', 'dark'].includes(saved.theme) && Number(saved.expiresAt) > Date.now()) {
       return saved
     }
