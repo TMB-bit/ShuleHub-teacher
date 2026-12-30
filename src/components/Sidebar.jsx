@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import logoImg from '/shulehub-logo.jpg'
+import logoImg from '//shulehub-logo.png'
 import { schoolLogoUrl } from '../lib/supabase.js'
 
 export default function Sidebar({ isOpen, closeSidebar, onLogout, teacher, subscriptionActive = true }) {

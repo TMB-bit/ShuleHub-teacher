@@ -63,7 +63,7 @@ export const supabase = isSupabaseConfigured
 
 /** Resolve the public logo belonging to the teacher's active school. */
 export function schoolLogoUrl(path) {
-  if (!path) return '/shulehub-logo.jpg'
+  if (!path) return '//shulehub-logo.png'
   const value = String(path).trim()
   if (/^https?:\/\//i.test(value)) return value
   const objectPath = value.replace(/^\/+/, '').replace(/^school-logos\//i, '')

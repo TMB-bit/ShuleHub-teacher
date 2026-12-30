@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { isSupabaseConfigured } from './lib/supabase.js'
 import { teacherApi } from './services/teacherApi.js'
-import logoImg from '/shulehub-logo.jpg'
+import logoImg from '//shulehub-logo.png'
 
 // Pages & Layout
 import Layout from './components/Layout.jsx'
